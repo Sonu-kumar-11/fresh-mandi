@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "default": "praxis-catfish-68spf",
+    "production": "praxis-catfish-68spf"
+  }
+}

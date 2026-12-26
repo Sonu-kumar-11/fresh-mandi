@@ -1,0 +1,80 @@
+rules_version = '2';
+
+// Assumed Data Model (FreshMandi Marketplace - named database: freshmandi-db)
+// - /products/{productId}: Public vegetable & fruit catalog item (non-PII).
+// - /orders/{orderId}: Server-verified customer order (ownerId == buyer UID; realtime client listener).
+// - /notifications/{notificationId}: Customer order, payment, delivery, deal, and mandi alert (ownerId == user UID; realtime client listener).
+// - /users/{userId}, /carts/{userId}, /payments/{paymentId}, /deals/{dealId}, /listings/{listingId}, /mandi_prices/{priceId}:
+//   Strictly server-managed collections accessed exclusively via Express API (server.js) using Firebase Admin SDK
+//   after verifyIdToken(), ownership checks, PII masking, and authoritative server pricing validation.
+//
+// Access Matrix
+// All writes (create, update, delete) are executed exclusively by the authenticated backend API (server.js).
+// Client-side writes are denied on every collection.
+// - /products/{productId}: get/list = public storefront catalog (non-PII); write = denied (false).
+// - /orders/{orderId}: get/list = authenticated owner only (resource.data.ownerId == auth.uid); write = denied (false).
+// - /notifications/{notificationId}: get/list = authenticated owner only (resource.data.ownerId == auth.uid); write = denied (false).
+// - /users/{userId}: read/write = denied (server-only via /api/profile).
+// - /carts/{userId}: read/write = denied (server-only via /api/cart).
+// - /payments/{paymentId}: read/write = denied (server-only via /api/payments).
+// - /deals/{dealId}: read/write = denied (server-only via /api/deals).
+// - /listings/{listingId}: read/write = denied (server-only via /api/trade/listings with phone masking for guests).
+// - /mandi_prices/{priceId}: read/write = denied (server-only via /api/mandi/prices; avoids exposing contributor UIDs).
+// - All other paths: denied by default.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    // Public storefront produce catalog (non-PII, server-managed)
+    match /products/{productId} {
+      allow get, list: if true;
+      allow create, update, delete: if false;
+    }
+
+    // Server-verified customer orders (realtime client listener filters where('ownerId', '==', auth.uid))
+    match /orders/{orderId} {
+      allow get: if isAuthenticated() && resource != null && 'ownerId' in resource.data && resource.data.ownerId == request.auth.uid;
+      allow list: if isDocOwner();
+      allow create, update, delete: if false;
+    }
+
+    // Customer notifications (realtime client listener filters where('ownerId', '==', auth.uid))
+    match /notifications/{notificationId} {
+      allow get: if isAuthenticated() && resource != null && 'ownerId' in resource.data && resource.data.ownerId == request.auth.uid;
+      allow list: if isDocOwner();
+      allow create, update, delete: if false;
+    }
+
+    // Strictly server-only collections (served exclusively via authenticated/validated Express API)
+    match /users/{userId} {
+      allow read, write: if false;
+    }
+    match /carts/{userId} {
+      allow read, write: if false;
+    }
+    match /payments/{paymentId} {
+      allow read, write: if false;
+    }
+    match /deals/{dealId} {
+      allow read, write: if false;
+    }
+    match /listings/{listingId} {
+      allow read, write: if false;
+    }
+    match /mandi_prices/{priceId} {
+      allow read, write: if false;
+    }
+
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

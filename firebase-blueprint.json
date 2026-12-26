@@ -1,0 +1,234 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "Fresh vegetable or fruit catalog item sold on FreshMandi.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique product identifier", "maxLength": 64, "pattern": "^[a-z0-9-]+$" },
+        "name": { "type": "string", "description": "Product display name", "maxLength": 120 },
+        "hindiName": { "type": "string", "description": "Local Hindi name for familiarity", "maxLength": 80 },
+        "category": { "type": "string", "description": "Produce category slug", "maxLength": 40 },
+        "categoryLabel": { "type": "string", "description": "Human readable category label", "maxLength": 60 },
+        "price": { "type": "number", "description": "Selling price in INR" },
+        "mrp": { "type": "number", "description": "Original MRP in INR" },
+        "unit": { "type": "string", "description": "Weight or pack unit", "maxLength": 32 },
+        "description": { "type": "string", "description": "Short farm freshness description", "maxLength": 500 },
+        "origin": { "type": "string", "description": "Farm region of origin", "maxLength": 80 },
+        "badge": { "type": "string", "description": "Optional merchandising badge", "maxLength": 40 },
+        "image": { "type": "string", "description": "Relative product image path", "maxLength": 200 },
+        "rating": { "type": "number", "description": "Average customer rating 1-5" },
+        "stock": { "type": "number", "description": "Available stock units" },
+        "isOrganic": { "type": "boolean", "description": "Certified organic flag" },
+        "isFeatured": { "type": "boolean", "description": "Featured on home flag" },
+        "nutrition": { "type": "string", "description": "Key vitamins and nutrition highlight", "maxLength": 200 }
+      },
+      "required": ["id", "name", "category", "price", "mrp", "unit", "image", "stock"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated customer profile and saved delivery details.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID", "maxLength": 128 },
+        "ownerId": { "type": "string", "description": "Matches uid for consistent ownership rules", "maxLength": 128 },
+        "email": { "type": "string", "description": "Verified account email", "maxLength": 180 },
+        "displayName": { "type": "string", "description": "Customer full name", "maxLength": 100 },
+        "photoURL": { "type": "string", "description": "Profile avatar URL", "maxLength": 500 },
+        "phone": { "type": "string", "description": "Delivery contact number", "maxLength": 20 },
+        "address": { "type": "string", "description": "Street address / flat / landmark", "maxLength": 300 },
+        "city": { "type": "string", "description": "City name", "maxLength": 80 },
+        "pincode": { "type": "string", "description": "6-digit delivery PIN code", "maxLength": 12 },
+        "preferredSlot": { "type": "string", "description": "Preferred delivery time slot", "maxLength": 40 },
+        "createdAt": { "type": "string", "description": "ISO creation timestamp", "maxLength": 40 },
+        "updatedAt": { "type": "string", "description": "ISO last update timestamp", "maxLength": 40 }
+      },
+      "required": ["uid", "ownerId", "email", "displayName"]
+    },
+    "Cart": {
+      "title": "Cart",
+      "description": "Per-user shopping cart containing selected produce items.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Owner Firebase Auth UID", "maxLength": 128 },
+        "items": { "type": "array", "description": "Array of cart items with productId and qty" },
+        "updatedAt": { "type": "string", "description": "ISO last update timestamp", "maxLength": 40 }
+      },
+      "required": ["ownerId", "items", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer vegetable and fruit order created by the backend after payment validation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Human-readable order ID", "maxLength": 40 },
+        "ownerId": { "type": "string", "description": "Owner Firebase Auth UID", "maxLength": 128 },
+        "items": { "type": "array", "description": "Purchased items snapshot with server-verified prices" },
+        "subtotal": { "type": "number", "description": "Sum of line totals before discount" },
+        "discount": { "type": "number", "description": "Promo code discount amount" },
+        "promoCode": { "type": "string", "description": "Applied promo code if any", "maxLength": 32 },
+        "deliveryFee": { "type": "number", "description": "Delivery fee in INR" },
+        "total": { "type": "number", "description": "Final payable total in INR" },
+        "paymentMethod": { "type": "string", "description": "Payment mode (upi, card, netbanking, cod)", "maxLength": 24 },
+        "paymentStatus": { "type": "string", "description": "Payment state (paid, pending_cod)", "maxLength": 24 },
+        "maskedPayment": { "type": "string", "description": "Safe masked payment hint", "maxLength": 80 },
+        "transactionId": { "type": "string", "description": "Generated payment transaction ID", "maxLength": 48 },
+        "status": { "type": "string", "description": "Order fulfillment status", "maxLength": 32 },
+        "deliveryAddress": { "type": "object", "description": "Address snapshot for delivery" },
+        "deliverySlot": { "type": "string", "description": "Selected delivery window", "maxLength": 40 },
+        "createdAt": { "type": "string", "description": "ISO order creation timestamp", "maxLength": 40 },
+        "updatedAt": { "type": "string", "description": "ISO last status update timestamp", "maxLength": 40 }
+      },
+      "required": ["id", "ownerId", "items", "total", "paymentMethod", "paymentStatus", "status", "createdAt"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Server-recorded payment receipt linked to an order.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Payment transaction ID", "maxLength": 48 },
+        "orderId": { "type": "string", "description": "Associated order ID", "maxLength": 40 },
+        "ownerId": { "type": "string", "description": "Owner Firebase Auth UID", "maxLength": 128 },
+        "amount": { "type": "number", "description": "Charged amount in INR" },
+        "currency": { "type": "string", "description": "ISO currency code", "maxLength": 8 },
+        "method": { "type": "string", "description": "Payment method", "maxLength": 24 },
+        "maskedDetail": { "type": "string", "description": "Safe masked payment hint (e.g. UPI handle or last 4 digits)", "maxLength": 80 },
+        "status": { "type": "string", "description": "success or pending_cod", "maxLength": 24 },
+        "createdAt": { "type": "string", "description": "ISO timestamp", "maxLength": 40 }
+      },
+      "required": ["id", "orderId", "ownerId", "amount", "currency", "method", "status", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Customer notification entry for orders, payments, delivery updates, and offers.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Notification document ID", "maxLength": 64 },
+        "ownerId": { "type": "string", "description": "Recipient Firebase Auth UID", "maxLength": 128 },
+        "type": { "type": "string", "description": "order | payment | delivery | offer | account | deal | mandi", "maxLength": 24 },
+        "title": { "type": "string", "description": "Short notification headline", "maxLength": 120 },
+        "message": { "type": "string", "description": "Notification body text", "maxLength": 400 },
+        "orderId": { "type": "string", "description": "Optional related order ID", "maxLength": 40 },
+        "dealId": { "type": "string", "description": "Optional related farmer-dealer deal ID", "maxLength": 40 },
+        "isRead": { "type": "boolean", "description": "Read status flag" },
+        "createdAt": { "type": "string", "description": "ISO creation timestamp", "maxLength": 40 }
+      },
+      "required": ["id", "ownerId", "type", "title", "message", "isRead", "createdAt"]
+    },
+    "MandiPrice": {
+      "title": "MandiPrice",
+      "description": "Location-based daily vegetable or fruit wholesale mandi price override.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 140 },
+        "state": { "type": "string", "maxLength": 80 },
+        "district": { "type": "string", "maxLength": 80 },
+        "mandi": { "type": "string", "maxLength": 120 },
+        "commodityId": { "type": "string", "maxLength": 40 },
+        "minPrice": { "type": "number" },
+        "modalPrice": { "type": "number" },
+        "maxPrice": { "type": "number" },
+        "previousModal": { "type": "number" },
+        "updatedByUid": { "type": "string", "maxLength": 128 },
+        "updatedByName": { "type": "string", "maxLength": 100 },
+        "updatedByRole": { "type": "string", "maxLength": 32 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "state", "district", "mandi", "commodityId", "minPrice", "modalPrice", "maxPrice", "updatedAt"]
+    },
+    "TradeListing": {
+      "title": "TradeListing",
+      "description": "Farmer or dealer contact listing sharing produce availability or demand with mandi pricing.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 48 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "role": { "type": "string", "maxLength": 16 },
+        "contactName": { "type": "string", "maxLength": 100 },
+        "phone": { "type": "string", "maxLength": 20 },
+        "state": { "type": "string", "maxLength": 80 },
+        "district": { "type": "string", "maxLength": 80 },
+        "mandi": { "type": "string", "maxLength": 120 },
+        "commodityId": { "type": "string", "maxLength": 40 },
+        "commodityName": { "type": "string", "maxLength": 80 },
+        "quantityKg": { "type": "number" },
+        "pricePerKg": { "type": "number" },
+        "marketModalPerKg": { "type": "number" },
+        "qualityGrade": { "type": "string", "maxLength": 32 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "maxLength": 24 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "ownerId", "role", "contactName", "state", "district", "mandi", "commodityId", "quantityKg", "pricePerKg", "status", "createdAt"]
+    },
+    "TradeDeal": {
+      "title": "TradeDeal",
+      "description": "Negotiated deal between a farmer and dealer with secure escrow payment settlement.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 48 },
+        "listingId": { "type": "string", "maxLength": 48 },
+        "initiatorId": { "type": "string", "maxLength": 128 },
+        "initiatorName": { "type": "string", "maxLength": 100 },
+        "initiatorRole": { "type": "string", "maxLength": 16 },
+        "counterpartyId": { "type": "string", "maxLength": 128 },
+        "counterpartyName": { "type": "string", "maxLength": 100 },
+        "counterpartyRole": { "type": "string", "maxLength": 16 },
+        "commodityName": { "type": "string", "maxLength": 80 },
+        "state": { "type": "string", "maxLength": 80 },
+        "district": { "type": "string", "maxLength": 80 },
+        "mandi": { "type": "string", "maxLength": 120 },
+        "quantityKg": { "type": "number" },
+        "offeredPricePerKg": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "status": { "type": "string", "maxLength": 24 },
+        "paymentStatus": { "type": "string", "maxLength": 24 },
+        "transactionId": { "type": "string", "maxLength": 48 },
+        "maskedPayment": { "type": "string", "maxLength": 80 },
+        "message": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "listingId", "initiatorId", "counterpartyId", "commodityName", "quantityKg", "offeredPricePerKg", "totalAmount", "status", "paymentStatus", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": "Product",
+      "description": "Public farm-fresh vegetable and fruit catalog managed server-side."
+    },
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Private customer profile and saved delivery preferences."
+    },
+    "/carts/{userId}": {
+      "schema": "Cart",
+      "description": "Private per-user shopping cart items."
+    },
+    "/orders/{orderId}": {
+      "schema": "Order",
+      "description": "Server-verified orders readable only by their owner."
+    },
+    "/payments/{paymentId}": {
+      "schema": "Payment",
+      "description": "Server-recorded payment receipts readable only by their owner."
+    },
+    "/notifications/{notificationId}": {
+      "schema": "Notification",
+      "description": "Per-user order, payment, delivery, deal, and welcome notifications."
+    },
+    "/mandi_prices/{priceId}": {
+      "schema": "MandiPrice",
+      "description": "Public daily location-based mandi prices updated via authenticated backend."
+    },
+    "/listings/{listingId}": {
+      "schema": "TradeListing",
+      "description": "Farmer and dealer contact listings managed via authenticated backend."
+    },
+    "/deals/{dealId}": {
+      "schema": "TradeDeal",
+      "description": "Private farmer-dealer deals readable only by initiator or counterparty."
+    }
+  }
+}
