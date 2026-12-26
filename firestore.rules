@@ -71,6 +71,9 @@ service cloud.firestore {
     match /mandi_prices/{priceId} {
       allow read, write: if false;
     }
+    match /admin_login_logs/{logId} {
+      allow read, write: if false;
+    }
 
     // Default deny catch-all
     match /{document=**} {

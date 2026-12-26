@@ -9,3 +9,6 @@ coverage/
 *.d.ts
 *.tsbuildinfo
 tests/
+freshmandi/
+freshmandi-project.zip
+upload/

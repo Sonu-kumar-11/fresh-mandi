@@ -1,6 +1,6 @@
 [build]
-  command = "if [ -x ./node_modules/.bin/esbuild ]; then npm run build; else echo 'Using prebuilt public/js/bundle.js'; fi"
-  publish = "public"
+  command = "if [ -x ./node_modules/.bin/esbuild ]; then npm run build; else echo 'Using prebuilt frontend/public/js/bundle.js'; fi"
+  publish = "frontend/public"
 
 # Proxy backend API requests to the live Cloud Run backend (same-origin, zero CORS issues)
 [[redirects]]
