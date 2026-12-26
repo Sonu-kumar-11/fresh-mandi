@@ -166,15 +166,23 @@ describe('FreshMandi Pure Commerce Logic Unit Tests', () => {
     assert.equal(getNextOrderStatus('Delivered'), null);
   });
 
-  it('separates vegetables and fruits and searches inside varieties accurately', () => {
+  it('separates vegetables, fruits, spices, and dry fruits and searches inside varieties accurately', () => {
     const vegs = filterAndSortProducts(SEED_PRODUCTS, { group: 'vegetable' });
     const fruits = filterAndSortProducts(SEED_PRODUCTS, { group: 'fruit' });
-    assert.equal(vegs.length, 15);
+    const spices = filterAndSortProducts(SEED_PRODUCTS, { group: 'spice' });
+    const dryfruits = filterAndSortProducts(SEED_PRODUCTS, { group: 'dryfruit' });
+    assert.equal(vegs.length, 21);
     assert.equal(fruits.length, 15);
+    assert.equal(spices.length, 15);
+    assert.equal(dryfruits.length, 15);
     const alphonsoSearch = filterAndSortProducts(SEED_PRODUCTS, { search: 'dasheri' });
     assert.equal(alphonsoSearch[0].id, 'mango');
     const brinjalSearch = filterAndSortProducts(SEED_PRODUCTS, { search: 'bharta' });
     assert.equal(brinjalSearch[0].id, 'brinjal');
+    const spiceSearch = filterAndSortProducts(SEED_PRODUCTS, { search: 'lakadong' });
+    assert.equal(spiceSearch[0].id, 'turmeric');
+    const drySearch = filterAndSortProducts(SEED_PRODUCTS, { search: 'medjool' });
+    assert.equal(drySearch[0].id, 'dates');
   });
 });
 
@@ -219,10 +227,15 @@ describe('FreshMandi REST API Integration Tests', () => {
     assert.ok(['razorpay_live', 'gateway_test'].includes(cfg.data.mode));
   });
 
-  it('GET /api/products returns 30 separated items and searches varieties', async () => {
+  it('GET /api/products returns 66 separated items across 4 groups and searches varieties', async () => {
     const all = await req('GET', '/api/products');
     assert.equal(all.status, 200);
-    assert.equal(all.data.count, 30);
+    assert.equal(all.data.count, 66);
+
+    const spices = await req('GET', '/api/products?group=spice');
+    assert.equal(spices.data.count, 15);
+    const dry = await req('GET', '/api/products?group=dryfruit');
+    assert.equal(dry.data.count, 15);
 
     const search = await req('GET', '/api/products?search=alphonso');
     assert.equal(search.status, 200);
@@ -263,7 +276,7 @@ describe('FreshMandi REST API Integration Tests', () => {
     assert.equal(upd.data.profile.city, 'Pune');
   });
 
-  it('completes variety checkout with promo code, OTP, delivery partner & payment receipt', async () => {
+  it('completes variety checkout with customer contact, map location, promo code, OTP & payment receipt', async () => {
     const co = await req('POST', '/api/orders/checkout', {
       token: VALID_TEST_TOKEN,
       body: {
@@ -272,11 +285,22 @@ describe('FreshMandi REST API Integration Tests', () => {
         paymentMethod: 'upi',
         paymentDetails: { upiId: 'asha@okaxis' },
         deliverySlot: 'Morning (7:00 – 10:00 AM)',
-        deliveryAddress: { name: 'Asha Verma', phone: '9876543210', street: '12 Garden Lane', city: 'Pune', pincode: '411001' },
+        deliveryAddress: {
+          name: 'Asha Verma',
+          phone: '9876543210',
+          street: '12 Garden Lane',
+          city: 'Pune',
+          pincode: '411001',
+          location: { lat: 18.52043, lng: 73.856744, label: 'Shivajinagar, Pune', source: 'gps' },
+        },
       },
     });
     assert.equal(co.status, 201);
     assert.equal(co.data.order.total, 339);
+    assert.equal(co.data.order.customerName, 'Asha Verma');
+    assert.equal(co.data.order.customerPhone, '9876543210');
+    assert.equal(co.data.order.deliveryAddress.location.source, 'gps');
+    assert.equal(co.data.order.deliveryAddress.location.lat, 18.52043);
     assert.equal(co.data.order.paymentStatus, 'paid');
     assert.match(co.data.order.deliveryOtp, /^\d{4}$/);
     assert.ok(co.data.order.deliveryPartner.name);

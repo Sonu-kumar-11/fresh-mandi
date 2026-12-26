@@ -228,7 +228,7 @@ export function validateProfilePatch(input = {}) {
 export function filterAndSortProducts(products, query = {}) {
   let list = [...products];
   const group = String(query.group || 'all').trim().toLowerCase();
-  if (group === 'vegetable' || group === 'fruit') {
+  if (group === 'vegetable' || group === 'fruit' || group === 'spice' || group === 'dryfruit') {
     list = list.filter((p) => p.group === group);
   }
   const cat = String(query.category || 'all').trim().toLowerCase();

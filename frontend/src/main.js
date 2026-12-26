@@ -14,6 +14,7 @@ import {
 } from './firebase-client.js';
 import { renderMandiView, renderTradeView, renderMandiModals } from './mandi-trade.js';
 import { renderProduceCard, renderVarietyModal, renderEnhancedReceipt, renderAdminOverview } from './store-views.js';
+import { mountCheckoutMap, destroyCheckoutMap, reverseGeocode, searchLocations } from './checkout-map.js';
 
 // Crisp inline Lucide-style icons
 const ICONS = {
@@ -135,6 +136,11 @@ const state = {
     street: '',
     city: '',
     pincode: '',
+    location: null,
+    mapQuery: '',
+    mapResults: [],
+    mapStatus: '',
+    mapLoading: false,
     slot: DELIVERY_SLOTS[0],
     method: 'upi',
     upiId: '',
@@ -319,6 +325,7 @@ function prefillCheckoutFromProfile() {
   state.checkout.street = state.checkout.street || p.address || '';
   state.checkout.city = state.checkout.city || p.city || '';
   state.checkout.pincode = state.checkout.pincode || p.pincode || '';
+  state.checkout.location = state.checkout.location || p.lastLocation || null;
   state.checkout.slot = p.preferredSlot || state.checkout.slot || DELIVERY_SLOTS[0];
 }
 
@@ -689,8 +696,13 @@ function renderHome() {
   const filtered = getFilteredProducts();
   const vegs = filtered.filter((p) => p.group === 'vegetable');
   const fruits = filtered.filter((p) => p.group === 'fruit');
-  const totalVeg = state.products.filter((p) => p.group === 'vegetable').length || 15;
+  const spices = filtered.filter((p) => p.group === 'spice');
+  const dryfruits = filtered.filter((p) => p.group === 'dryfruit');
+  const totalVeg = state.products.filter((p) => p.group === 'vegetable').length || 21;
   const totalFruit = state.products.filter((p) => p.group === 'fruit').length || 15;
+  const totalSpice = state.products.filter((p) => p.group === 'spice').length || 15;
+  const totalDry = state.products.filter((p) => p.group === 'dryfruit').length || 15;
+  const totalVarieties = state.products.reduce((s, p) => s + (Array.isArray(p.varieties) ? p.varieties.length : 1), 0) || 210;
   const catCards = state.categories.length
     ? state.categories
     : [{ id: 'all', label: 'All Produce', image: '/images/hero.jpg' }];
@@ -700,26 +712,28 @@ function renderHome() {
       <div class="container">
         <div class="mobile-search-bar">
           ${ICONS.search}
-          <input id="mobile-search-input" type="search" placeholder="Search tomato, cabbage, mango, variety…" value="${esc(state.search)}" aria-label="Search produce" />
+          <input id="mobile-search-input" type="search" placeholder="Search vegetables, fruits, spices, dry fruits…" value="${esc(state.search)}" aria-label="Search produce" />
         </div>
 
         <div class="hero-grid">
           <div>
             <p class="hero-eyebrow">Harvested daily · Direct from partner farms</p>
-            <h1 class="hero-title">Fresh vegetables &amp; orchard fruits, with every variety.</h1>
-            <p class="hero-subtitle">Explore separate sections for Fresh Vegetables and Fresh Fruits. Click any item — like Mango, Apple, Tomato, or Brinjal — to compare and pick from authentic farm varieties.</p>
+            <h1 class="hero-title">Fresh vegetables, fruits, spices &amp; dry fruits.</h1>
+            <p class="hero-subtitle">Explore separate sections for Vegetables, Fruits, Spices &amp; Dry Fruits. Click any item to pick authentic varieties, then book your order with live GPS or manual map location.</p>
             <div class="hero-actions">
-              <button class="btn btn-primary" data-jump-group="vegetable">Browse Vegetables (${totalVeg})</button>
-              <button class="btn btn-accent" data-jump-group="fruit">Browse Fruits (${totalFruit})</button>
+              <button class="btn btn-primary" data-jump-group="vegetable">Vegetables (${totalVeg})</button>
+              <button class="btn btn-accent" data-jump-group="fruit">Fruits (${totalFruit})</button>
+              <button class="btn btn-outline" data-jump-group="spice">Spices (${totalSpice})</button>
+              <button class="btn btn-outline" data-jump-group="dryfruit">Dry Fruits (${totalDry})</button>
             </div>
             <div class="hero-metrics">
               <div class="hero-metric">
-                <strong>${state.products.length || 30}</strong>
-                <span>Produce items</span>
+                <strong>${state.products.length || 66}</strong>
+                <span>Total items</span>
               </div>
               <div class="hero-metric">
-                <strong>100+</strong>
-                <span>Farm varieties</span>
+                <strong>${totalVarieties}+</strong>
+                <span>Varieties</span>
               </div>
               <div class="hero-metric">
                 <strong>Free</strong>
@@ -729,11 +743,11 @@ function renderHome() {
           </div>
 
           <div class="hero-media">
-            <img src="/images/hero.jpg" alt="Baskets of farm-fresh vegetables and seasonal fruits" />
+            <img src="/images/hero.jpg" alt="Baskets of farm-fresh vegetables, fruits, spices and dry fruits" />
             <div class="hero-float-card">
               <div>
                 <strong>Today’s Freshness Drop</strong>
-                <span>Alphonso Mango, Green Peas, Cabbage &amp; Crisp Apples</span>
+                <span>Coriander, Radish, Ivy Gourd, Saffron, Almonds &amp; Alphonso</span>
               </div>
               <span class="hero-float-pill">Up to 25% off</span>
             </div>
@@ -747,7 +761,7 @@ function renderHome() {
           </div>
           <div class="trust-card">
             <span class="trust-icon">${ICONS.leaf}</span>
-            <div><strong>Rich Varieties</strong><span>Pick exact type, grade &amp; pack</span></div>
+            <div><strong>4 Fresh Sections</strong><span>Vegetables, Fruits, Spices &amp; Dry Fruits</span></div>
           </div>
           <div class="trust-card">
             <span class="trust-icon">${ICONS.shield}</span>
@@ -755,14 +769,14 @@ function renderHome() {
           </div>
           <div class="trust-card">
             <span class="trust-icon">${ICONS.spark}</span>
-            <div><strong>Live Fulfillment</strong><span>5-step tracking, OTP &amp; easy cancel</span></div>
+            <div><strong>Live Map Pin</strong><span>Current GPS or manual address search</span></div>
           </div>
         </div>
 
         <div class="section-head">
           <div>
             <h2>Shop by category</h2>
-            <p>Separate categories for fresh vegetables and seasonal fruits.</p>
+            <p>Separate categories for fresh vegetables, seasonal fruits, Indian spices, and dry fruits.</p>
           </div>
         </div>
         <div class="category-grid">
@@ -782,6 +796,8 @@ function renderHome() {
             <button class="chip ${state.groupFilter === 'all' && state.category === 'all' && !state.organicOnly ? 'active' : ''}" data-group="all">All (${state.products.length})</button>
             <button class="chip ${state.groupFilter === 'vegetable' ? 'active' : ''}" data-group="vegetable">Vegetables (${totalVeg})</button>
             <button class="chip ${state.groupFilter === 'fruit' ? 'active' : ''}" data-group="fruit">Fruits (${totalFruit})</button>
+            <button class="chip ${state.groupFilter === 'spice' ? 'active' : ''}" data-group="spice">Spices (${totalSpice})</button>
+            <button class="chip ${state.groupFilter === 'dryfruit' ? 'active' : ''}" data-group="dryfruit">Dry Fruits (${totalDry})</button>
             <button class="chip ${state.organicOnly ? 'active' : ''}" id="btn-organic-toggle">Organic Options</button>
           </div>
           <select class="sort-select" id="select-sort" aria-label="Sort produce">
@@ -796,7 +812,7 @@ function renderHome() {
           state.loadingProducts
             ? `<div class="empty-state"><h3>Loading morning harvest…</h3><p>Fetching fresh varieties and prices.</p></div>`
             : filtered.length === 0
-            ? `<div class="empty-state"><h3>No matching produce found</h3><p>Try searching for “cabbage”, “brinjal”, “peas”, “mango”, or “alphonso”.</p><button class="btn btn-primary btn-sm" id="btn-reset-filters-empty">Show all produce</button></div>`
+            ? `<div class="empty-state"><h3>No matching items found</h3><p>Try searching for “coriander”, “radish”, “turmeric”, “almonds”, “makhana”, or “mango”.</p><button class="btn btn-primary btn-sm" id="btn-reset-filters-empty">Show all items</button></div>`
             : `
               ${
                 vegs.length > 0
@@ -814,6 +830,24 @@ function renderHome() {
                       <span style="font-size:0.82rem;color:var(--ink-muted);">Click any fruit to see all varieties</span>
                     </div>
                     <div class="product-grid">${fruits.map(renderProductCard).join('')}</div>`
+                  : ''
+              }
+              ${
+                spices.length > 0
+                  ? `<div id="section-spices" class="split-section-head">
+                      <h2>Spices &amp; Herbs (${spices.length})</h2>
+                      <span style="font-size:0.82rem;color:var(--ink-muted);">Whole, ground &amp; GI-tagged Indian spices</span>
+                    </div>
+                    <div class="product-grid">${spices.map(renderProductCard).join('')}</div>`
+                  : ''
+              }
+              ${
+                dryfruits.length > 0
+                  ? `<div id="section-dryfruits" class="split-section-head">
+                      <h2>Dry Fruits &amp; Nuts (${dryfruits.length})</h2>
+                      <span style="font-size:0.82rem;color:var(--ink-muted);">Premium almonds, cashews, walnuts, dates &amp; more</span>
+                    </div>
+                    <div class="product-grid">${dryfruits.map(renderProductCard).join('')}</div>`
                   : ''
               }
             `
@@ -941,27 +975,66 @@ function renderCheckout() {
       <div class="checkout-grid">
         <div style="display:grid;gap:20px;">
           <div class="card">
-            <h2 style="font-family:var(--font-display);font-size:1.35rem;margin-bottom:16px;">1. Delivery Address &amp; Time Slot</h2>
+            <h2 style="font-family:var(--font-display);font-size:1.35rem;margin-bottom:6px;">1. Customer Details, Address &amp; Map Location</h2>
+            <p style="font-size:0.82rem;color:var(--ink-secondary);margin:0 0 16px;">Enter your name &amp; mobile number, then pick your current GPS location or search/pin your address manually on the map.</p>
             <div class="form-grid">
               <div class="form-field">
-                <label for="co-name">Full Name</label>
-                <input id="co-name" type="text" placeholder="Rahul Sharma" value="${esc(c.name)}" />
+                <label for="co-name">Customer Full Name *</label>
+                <input id="co-name" type="text" required placeholder="Rahul Sharma" value="${esc(c.name)}" />
               </div>
               <div class="form-field">
-                <label for="co-phone">Mobile Number</label>
-                <input id="co-phone" type="tel" placeholder="9876543210" value="${esc(c.phone)}" />
+                <label for="co-phone">Mobile Number (10 digits) *</label>
+                <input id="co-phone" type="tel" required maxlength="14" placeholder="9876543210" value="${esc(c.phone)}" />
               </div>
+            </div>
+
+            <div class="map-box-wrap">
+              <div style="font-size:0.84rem;font-weight:700;color:var(--forest);margin-bottom:8px;">Delivery Map Location (Current GPS or Manual Search)</div>
+              <div class="map-toolbar">
+                <button type="button" class="btn btn-primary btn-sm" id="btn-geo-locate" ${c.mapLoading ? 'disabled' : ''}>
+                  ${c.mapLoading ? 'Locating…' : 'Use My Current Location'}
+                </button>
+                <div class="map-search-row">
+                  <input id="co-map-search" type="text" placeholder="Search area, road, city or PIN code…" value="${esc(c.mapQuery)}" />
+                  <button type="button" class="btn btn-outline btn-sm" id="btn-map-search">Find on Map</button>
+                </div>
+              </div>
+              ${
+                Array.isArray(c.mapResults) && c.mapResults.length > 0
+                  ? `<div class="map-suggestions">
+                      ${c.mapResults
+                        .map(
+                          (item, idx) => `<button type="button" class="map-suggestion-btn" data-map-pick="${idx}">${esc(item.label)}</button>`
+                        )
+                        .join('')}
+                    </div>`
+                  : ''
+              }
+              <div id="checkout-map" class="checkout-map" aria-label="Interactive delivery location map"></div>
+              <div class="map-pin-status">
+                <span>
+                  ${
+                    c.location && Number.isFinite(Number(c.location.lat))
+                      ? `<strong>Pinned (${esc(c.location.source === 'gps' ? 'Current GPS' : c.location.source === 'manual' ? 'Manual Search' : 'Map Pin')}):</strong> ${Number(c.location.lat).toFixed(5)}, ${Number(c.location.lng).toFixed(5)}${c.location.label ? ` · ${esc(c.location.label.slice(0, 68))}` : ''}`
+                      : esc(c.mapStatus || 'Click on the map or drag the marker to pin your exact doorstep.')
+                  }
+                </span>
+                ${c.location ? `<button type="button" class="btn btn-outline btn-sm" id="btn-map-clear" style="padding:4px 10px;font-size:0.74rem;">Clear Pin</button>` : ''}
+              </div>
+            </div>
+
+            <div class="form-grid" style="margin-top:16px;">
               <div class="form-field full">
-                <label for="co-street">Flat / House / Street &amp; Landmark</label>
-                <textarea id="co-street" placeholder="B-204, Green Meadows Apartment, MG Road">${esc(c.street)}</textarea>
+                <label for="co-street">Flat / House / Street &amp; Landmark *</label>
+                <textarea id="co-street" required placeholder="B-204, Green Meadows Apartment, MG Road">${esc(c.street)}</textarea>
               </div>
               <div class="form-field">
-                <label for="co-city">City</label>
-                <input id="co-city" type="text" placeholder="Pune" value="${esc(c.city)}" />
+                <label for="co-city">City *</label>
+                <input id="co-city" type="text" required placeholder="Pune" value="${esc(c.city)}" />
               </div>
               <div class="form-field">
-                <label for="co-pincode">PIN Code</label>
-                <input id="co-pincode" type="text" maxlength="6" placeholder="411001" value="${esc(c.pincode)}" />
+                <label for="co-pincode">PIN Code *</label>
+                <input id="co-pincode" type="text" required maxlength="6" placeholder="411001" value="${esc(c.pincode)}" />
               </div>
               <div class="form-field full">
                 <label for="co-slot">Preferred Delivery Slot</label>
@@ -1400,9 +1473,9 @@ function renderFooter() {
           <div class="footer-col">
             <h4>Shop</h4>
             <button data-category="vegetables">Fresh Vegetables</button>
-            <button data-category="greens">Leafy Greens</button>
             <button data-category="fruits">Seasonal Fruits</button>
-            <button data-category="berries">Citrus &amp; Berries</button>
+            <button data-category="spices">Spices &amp; Herbs</button>
+            <button data-category="dryfruits">Dry Fruits &amp; Nuts</button>
           </div>
           <div class="footer-col">
             <h4>Account</h4>
@@ -1468,6 +1541,31 @@ function render() {
   `;
 
   bindEvents();
+
+  if (state.route === 'checkout' && state.cart.length > 0) {
+    mountCheckoutMap({
+      containerId: 'checkout-map',
+      location: state.checkout.location,
+      onPinChange: async (lat, lng, source) => {
+        state.checkout.location = { lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)), label: 'Fetching address…', source };
+        state.checkout.mapStatus = 'Updating address from pinned location…';
+        const geo = await reverseGeocode(lat, lng);
+        if (geo) {
+          state.checkout.location = { lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)), label: geo.label, source };
+          if (geo.street) state.checkout.street = geo.street;
+          if (geo.city) state.checkout.city = geo.city;
+          if (geo.pincode) state.checkout.pincode = geo.pincode;
+          state.checkout.mapStatus = '';
+        } else {
+          state.checkout.location = { lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)), label: `${lat.toFixed(5)}, ${lng.toFixed(5)}`, source };
+          state.checkout.mapStatus = 'Location pinned — confirm street & PIN code below.';
+        }
+        render();
+      },
+    });
+  } else {
+    destroyCheckoutMap();
+  }
 }
 
 function bindEvents() {
@@ -1610,12 +1708,103 @@ function bindEvents() {
   bindVal('co-street', 'street');
   bindVal('co-city', 'city');
   bindVal('co-pincode', 'pincode');
+  bindVal('co-map-search', 'mapQuery');
   bindVal('pay-upi', 'upiId');
   bindVal('pay-card-num', 'cardNumber');
   bindVal('pay-card-exp', 'cardExpiry');
   bindVal('pay-card-cvv', 'cardCvv');
   document.getElementById('co-slot')?.addEventListener('change', (e) => { state.checkout.slot = e.target.value; });
   document.getElementById('pay-bank')?.addEventListener('change', (e) => { state.checkout.bank = e.target.value; });
+
+  document.getElementById('btn-geo-locate')?.addEventListener('click', () => {
+    if (!navigator.geolocation) {
+      state.checkout.mapStatus = 'GPS location is not supported by your browser. Use manual search instead.';
+      toast(state.checkout.mapStatus, 'error');
+      return render();
+    }
+    state.checkout.mapLoading = true;
+    state.checkout.mapStatus = 'Requesting current GPS location…';
+    render();
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const { latitude, longitude } = pos.coords;
+        state.checkout.mapLoading = false;
+        const geo = await reverseGeocode(latitude, longitude);
+        state.checkout.location = {
+          lat: Number(latitude.toFixed(6)),
+          lng: Number(longitude.toFixed(6)),
+          label: geo?.label || `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`,
+          source: 'gps',
+        };
+        if (geo?.street) state.checkout.street = geo.street;
+        if (geo?.city) state.checkout.city = geo.city;
+        if (geo?.pincode) state.checkout.pincode = geo.pincode;
+        state.checkout.mapResults = [];
+        state.checkout.mapStatus = '';
+        toast('Current GPS location pinned!');
+        render();
+      },
+      (err) => {
+        state.checkout.mapLoading = false;
+        state.checkout.mapStatus = err?.code === 1
+          ? 'Location permission denied. Search or pin your address manually on the map.'
+          : 'Could not detect GPS location. Try manual search below.';
+        toast(state.checkout.mapStatus, 'error');
+        render();
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  });
+
+  const runMapSearch = async () => {
+    const q = (state.checkout.mapQuery || '').trim();
+    if (q.length < 2) {
+      state.checkout.mapStatus = 'Enter at least 2 characters to search a location.';
+      return render();
+    }
+    state.checkout.mapLoading = true;
+    state.checkout.mapStatus = 'Searching locations in India…';
+    render();
+    const results = await searchLocations(q);
+    state.checkout.mapLoading = false;
+    state.checkout.mapResults = results;
+    state.checkout.mapStatus = results.length ? 'Select a location below to pin it on the map.' : 'No matching places found — try another landmark, city, or PIN code.';
+    render();
+  };
+  document.getElementById('btn-map-search')?.addEventListener('click', runMapSearch);
+  document.getElementById('co-map-search')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      runMapSearch();
+    }
+  });
+  document.querySelectorAll('[data-map-pick]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const idx = Number(el.getAttribute('data-map-pick'));
+      const item = state.checkout.mapResults[idx];
+      if (!item) return;
+      state.checkout.location = {
+        lat: Number(item.lat.toFixed(6)),
+        lng: Number(item.lng.toFixed(6)),
+        label: item.label,
+        source: 'manual',
+      };
+      if (item.street) state.checkout.street = item.street;
+      if (item.city) state.checkout.city = item.city;
+      if (item.pincode) state.checkout.pincode = item.pincode;
+      state.checkout.mapResults = [];
+      state.checkout.mapQuery = '';
+      state.checkout.mapStatus = '';
+      toast('Selected location pinned on map!');
+      render();
+    });
+  });
+  document.getElementById('btn-map-clear')?.addEventListener('click', () => {
+    state.checkout.location = null;
+    state.checkout.mapResults = [];
+    state.checkout.mapStatus = 'Pin cleared. Click the map or use GPS anytime.';
+    render();
+  });
   document.querySelectorAll('[data-pay-method]').forEach((el) => {
     el.addEventListener('click', () => {
       state.checkout.method = el.getAttribute('data-pay-method');
@@ -1749,7 +1938,15 @@ function bindMandiAndTradeEvents() {
       state.groupFilter = 'all';
       state.category = 'all';
       render();
-      setTimeout(() => document.getElementById(grp === 'fruit' ? 'section-fruits' : 'section-vegetables')?.scrollIntoView({ behavior: 'smooth' }), 60);
+      const targetId =
+        grp === 'fruit'
+          ? 'section-fruits'
+          : grp === 'spice'
+          ? 'section-spices'
+          : grp === 'dryfruit'
+          ? 'section-dryfruits'
+          : 'section-vegetables';
+      setTimeout(() => document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth' }), 60);
     });
   });
 
@@ -2108,6 +2305,22 @@ async function submitOrder() {
   const c = state.checkout;
   c.error = '';
 
+  if (String(c.name || '').trim().length < 2) {
+    c.error = 'Please enter customer full name before placing the order.';
+    toast(c.error, 'error');
+    return render();
+  }
+  if (String(c.phone || '').replace(/\D/g, '').length < 10) {
+    c.error = 'Please enter a valid 10-digit mobile number for delivery updates.';
+    toast(c.error, 'error');
+    return render();
+  }
+  if (String(c.street || '').trim().length < 5 || String(c.city || '').trim().length < 2 || String(c.pincode || '').replace(/\D/g, '').length !== 6) {
+    c.error = 'Please complete your delivery address, city, and 6-digit PIN code (or pick a point on the map).';
+    toast(c.error, 'error');
+    return render();
+  }
+
   const paymentDetails = {};
   if (c.method === 'upi') {
     paymentDetails.upiId = c.upiId;
@@ -2148,6 +2361,7 @@ async function submitOrder() {
         street: c.street,
         city: c.city,
         pincode: c.pincode,
+        ...(c.location ? { location: c.location } : {}),
       },
     }),
   });

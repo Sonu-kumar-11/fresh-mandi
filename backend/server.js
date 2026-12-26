@@ -548,6 +548,24 @@ export async function createApp({ dbOverride = null, authOverride = null, skipSe
       const city = String(deliveryAddress.city || '').trim().slice(0, 80);
       const pincode = String(deliveryAddress.pincode || '').replace(/\D/g, '').slice(0, 6);
 
+      // Optional map pin coordinates (GPS / manual search / drag pin)
+      let location = null;
+      const rawLoc = deliveryAddress.location;
+      if (rawLoc && rawLoc.lat !== undefined && rawLoc.lng !== undefined && rawLoc.lat !== null && rawLoc.lng !== null && rawLoc.lat !== '' && rawLoc.lng !== '') {
+        const lat = Number(rawLoc.lat);
+        const lng = Number(rawLoc.lng);
+        if (Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+          const allowedSources = ['gps', 'manual', 'pin'];
+          const source = allowedSources.includes(rawLoc.source) ? rawLoc.source : 'pin';
+          location = {
+            lat: Number(lat.toFixed(6)),
+            lng: Number(lng.toFixed(6)),
+            label: String(rawLoc.label || '').trim().slice(0, 240),
+            source,
+          };
+        }
+      }
+
       if (recipientName.length < 2 || street.length < 5 || city.length < 2 || pincode.length !== 6) {
         return res.status(400).json({
           error: 'Please enter a complete delivery name, street address, city, and 6-digit PIN code.',
@@ -558,8 +576,8 @@ export async function createApp({ dbOverride = null, authOverride = null, skipSe
           error: 'Please enter a valid 10-digit mobile number for delivery updates.',
         });
       }
-      if (Array.isArray(items) && items.length > 40) {
-        return res.status(400).json({ error: 'A maximum of 40 distinct items are allowed per order.' });
+      if (Array.isArray(items) && items.length > 80) {
+        return res.status(400).json({ error: 'A maximum of 80 distinct items are allowed per order.' });
       }
 
       const products = await fetchProductsCatalog();
@@ -604,6 +622,8 @@ export async function createApp({ dbOverride = null, authOverride = null, skipSe
         id: orderId,
         ownerId: req.user.uid,
         customerEmail: req.user.email,
+        customerName: recipientName,
+        customerPhone: phone,
         items: pricing.items,
         subtotal: pricing.subtotal,
         discount: pricing.discount,
@@ -622,7 +642,7 @@ export async function createApp({ dbOverride = null, authOverride = null, skipSe
         rating: null,
         reviewComment: '',
         supportTickets: [],
-        deliveryAddress: { name: recipientName, phone, street, city, pincode },
+        deliveryAddress: { name: recipientName, phone, street, city, pincode, ...(location ? { location } : {}) },
         deliverySlot: chosenSlot,
         createdAt: now,
         updatedAt: now,
@@ -678,10 +698,12 @@ export async function createApp({ dbOverride = null, authOverride = null, skipSe
       batch.set(
         firestore.collection('users').doc(req.user.uid),
         {
+          displayName: recipientName,
           phone,
           address: street,
           city,
           pincode,
+          ...(location ? { lastLocation: location } : {}),
           preferredSlot: chosenSlot,
           updatedAt: now,
         },

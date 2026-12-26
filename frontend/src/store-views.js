@@ -57,7 +57,7 @@ export function renderVarietyModal({ state, esc, formatINR, ICONS }) {
           <img src="${esc(p.image)}" alt="${esc(p.name)}" />
           <div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
-              <span class="status-pill">${p.group === 'fruit' ? 'Fresh Fruit' : 'Fresh Vegetable'}</span>
+              <span class="status-pill">${p.group === 'fruit' ? 'Fresh Fruit' : p.group === 'spice' ? 'Spice &amp; Herb' : p.group === 'dryfruit' ? 'Dry Fruit &amp; Nut' : 'Fresh Vegetable'}</span>
               <span class="status-pill amber">${varieties.length} Varieties Available</span>
             </div>
             <h2 style="font-family:var(--font-display);font-size:1.65rem;margin:0 0 4px;">${esc(p.name)}</h2>
@@ -156,6 +156,27 @@ export function renderEnhancedReceipt({ o, esc, formatINR, formatTime, ICONS }) 
                 ${STEPS.map((step, sIdx) => `<div class="track-step ${sIdx < idx ? 'done' : sIdx === idx ? 'current' : ''}">${step}</div>`).join('')}
               </div>`
             : `<div class="alert-banner error" style="margin:14px 0;">Cancelled Reason: ${esc(o.cancelReason || 'Cancelled by customer')}. ${o.paymentStatus === 'refund_initiated' ? `Refund of ${formatINR(o.total)} initiated (3–5 business days).` : ''}</div>`
+        }
+
+        ${
+          o.deliveryAddress
+            ? `<div class="partner-card" style="background:#fff;">
+                <div>
+                  <strong style="display:block;">Deliver To: ${esc(o.deliveryAddress.name || o.customerName || 'Customer')} · ${esc(o.deliveryAddress.phone || o.customerPhone || '')}</strong>
+                  <span style="font-size:0.8rem;color:var(--ink-secondary);">${esc(o.deliveryAddress.street || '')}, ${esc(o.deliveryAddress.city || '')} – ${esc(o.deliveryAddress.pincode || '')}</span>
+                  ${
+                    o.deliveryAddress.location && Number.isFinite(Number(o.deliveryAddress.location.lat))
+                      ? `<div style="font-size:0.74rem;color:var(--forest);margin-top:3px;">Pinned (${esc(o.deliveryAddress.location.source || 'map')}): ${Number(o.deliveryAddress.location.lat).toFixed(5)}, ${Number(o.deliveryAddress.location.lng).toFixed(5)}</div>`
+                      : ''
+                  }
+                </div>
+                ${
+                  o.deliveryAddress.location && Number.isFinite(Number(o.deliveryAddress.location.lat))
+                    ? `<a class="btn btn-outline btn-sm no-print" href="https://www.google.com/maps?q=${encodeURIComponent(o.deliveryAddress.location.lat + ',' + o.deliveryAddress.location.lng)}" target="_blank" rel="noopener">Open in Maps</a>`
+                    : ''
+                }
+              </div>`
+            : ''
         }
 
         ${
