@@ -1,0 +1,16 @@
+[build]
+  command = "if [ -x ./node_modules/.bin/esbuild ]; then npm run build; else echo 'Using prebuilt public/js/bundle.js'; fi"
+  publish = "public"
+
+# Proxy backend API requests to the live Cloud Run backend (same-origin, zero CORS issues)
+[[redirects]]
+  from = "/api/*"
+  to = "https://freshmandi-883093285619.asia-south1.run.app/api/:splat"
+  status = 200
+  force = true
+
+# SPA fallback so client routes never show Netlify 404
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
